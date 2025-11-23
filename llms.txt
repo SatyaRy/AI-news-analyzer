@@ -1,0 +1,408 @@
+# Crypto Bot API - AI Agent Integration Guide
+
+> NestJS-based Telegram bot with AI-powered news analysis and authentication
+
+## Base URL
+
+```
+http://localhost:3000
+```
+
+## API Documentation
+
+- Interactive Docs: `/reference` (Scalar)
+- Swagger UI: `/openapi`
+- OpenAPI Spec: `/openapi.json`
+
+## Authentication
+
+### Method
+Session-based authentication using BetterAuth with HTTP-only cookies.
+
+### Cookie Name
+`crypto-bot.session_token`
+
+### Authentication Flow
+
+1. **Sign Up**
+```http
+POST /api/auth/sign-up/email
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "SecurePass123!",
+  "name": "John Doe"
+}
+```
+
+2. **Sign In**
+```http
+POST /api/auth/sign-in/email
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "SecurePass123!"
+}
+```
+
+3. **Get Session**
+```http
+GET /api/auth/get-session
+Cookie: crypto-bot.session_token=<token>
+```
+
+4. **Sign Out**
+```http
+POST /api/auth/sign-out
+Cookie: crypto-bot.session_token=<token>
+```
+
+### Protected Routes
+Routes require authentication unless marked with `@AllowAnonymous()`. Include the session cookie in all requests.
+
+## API Endpoints
+
+### Authentication Endpoints
+**Base Path:** `/api/auth`
+
+All auth endpoints are automatically handled by BetterAuth:
+- `POST /api/auth/sign-up/email` - Create account
+- `POST /api/auth/sign-in/email` - Login
+- `GET /api/auth/get-session` - Get current session
+- `POST /api/auth/sign-out` - Logout
+- `POST /api/auth/forget-password` - Request password reset
+- `POST /api/auth/reset-password` - Reset password
+
+### User Endpoints
+**Base Path:** `/api/user`
+**Authentication:** Required
+
+#### Get Current User
+```http
+GET /api/user/me
+Cookie: crypto-bot.session_token=<token>
+```
+
+**Response:**
+```json
+{
+  "user": {
+    "id": "uuid",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "emailVerified": false,
+    "image": null,
+    "createdAt": "2025-11-09T...",
+    "updatedAt": "2025-11-09T..."
+  },
+  "session": {
+    "id": "uuid",
+    "expiresAt": "2025-11-16T...",
+    "token": "...",
+    "ipAddress": "127.0.0.1",
+    "userAgent": "..."
+  }
+}
+```
+
+### News Analysis Endpoints
+**Base Path:** `/news-analysis`
+**Authentication:** Read operations public, write operations protected
+
+#### Analyze Article
+```http
+GET /news-analysis/analyze?url=https://example.com/article&locale=km-KH
+```
+
+**Query Parameters:**
+- `url` (required): Article URL to analyze
+- `locale` (optional): Output language (default: km-KH)
+
+**Response:**
+```json
+{
+  "status": true,
+  "analyzedAt": "2025-11-09T...",
+  "sourceUrl": "https://example.com/article",
+  "article": {
+    "title": "Article Title",
+    "excerpt": "Brief summary...",
+    "byline": "Author Name",
+    "siteName": "Site Name",
+    "locale": "km-KH",
+    "wordCount": 1234
+  },
+  "analysis": {
+    "analysisTitle": "Generated Title",
+    "analysisDate": "2025-11-09",
+    "imageURL": "https://...",
+    "summaryKH": "Khmer summary..."
+  }
+}
+```
+
+#### List All Analyses
+```http
+GET /news-analysis
+```
+
+**Response:**
+```json
+[
+  {
+    "id": "uuid",
+    "sourceUrl": "https://example.com/article",
+    "title": "Article Title",
+    "analysisTitle": "Generated Title",
+    "summaryKH": "Summary...",
+    "analyzedAt": "2025-11-09T...",
+    ...
+  }
+]
+```
+
+#### Get Single Analysis
+```http
+GET /news-analysis/:id
+```
+
+**Path Parameters:**
+- `id`: Analysis UUID
+
+#### Update Analysis (Protected)
+```http
+PUT /news-analysis/:id
+Cookie: crypto-bot.session_token=<token>
+Content-Type: application/json
+
+{
+  "analysisTitle": "Updated Title",
+  "summaryKH": "Updated summary..."
+}
+```
+
+#### Delete Analysis (Protected)
+```http
+DELETE /news-analysis/:id
+Cookie: crypto-bot.session_token=<token>
+```
+
+### Telegram Bot Endpoints
+**Base Path:** `/sentimental-bot`
+**Authentication:** Public
+
+```http
+GET /sentimental-bot
+```
+
+Returns bot status and information.
+
+## Data Models
+
+### User
+```typescript
+{
+  id: string;              // UUID
+  name: string;
+  email: string;           // Unique
+  emailVerified: boolean;
+  image: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+### Session
+```typescript
+{
+  id: string;              // UUID
+  expiresAt: Date;
+  token: string;           // Unique
+  ipAddress: string | null;
+  userAgent: string | null;
+  userId: string;          // Foreign key to User
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+### NewsAnalysis
+```typescript
+{
+  id: string;              // UUID
+  sourceUrl: string;       // Unique
+  title: string;
+  excerpt: string | null;
+  byline: string | null;
+  siteName: string | null;
+  locale: string;          // Default: "km-KH"
+  wordCount: number | null;
+  analysisTitle: string;
+  analysisDate: string;
+  imageURL: string;
+  summaryKH: string;
+  analyzedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+## Error Responses
+
+### 400 Bad Request
+```json
+{
+  "statusCode": 400,
+  "message": ["Validation error messages"],
+  "error": "Bad Request"
+}
+```
+
+### 401 Unauthorized
+```json
+{
+  "statusCode": 401,
+  "message": "You must be logged in to access this resource"
+}
+```
+
+### 404 Not Found
+```json
+{
+  "statusCode": 404,
+  "message": "Resource not found"
+}
+```
+
+### 409 Conflict
+```json
+{
+  "statusCode": 409,
+  "message": "Analysis already exists for this URL"
+}
+```
+
+### 500 Internal Server Error
+```json
+{
+  "statusCode": 500,
+  "message": "Internal server error"
+}
+```
+
+## Architecture
+
+### Module Structure
+```
+AppModule (Root)
+├── ConfigModule (Global configuration)
+├── CommonModule (Shared services)
+│   └── PrismaModule (Database access)
+├── CoreModule (Guards, Pipes, Interceptors)
+├── AuthModule (Authentication)
+│   ├── BetterAuth integration
+│   ├── UserController
+│   └── AuthGuard (Global)
+├── NewsAnalysisModule (AI news analysis)
+│   ├── NewsAnalysisController
+│   ├── NewsAnalysisService
+│   ├── ArticleExtractorService
+│   ├── GeminiNewsService (Google Gemini AI)
+│   └── NewsPromptService
+└── SentimentalBotModule (Telegram bot)
+    ├── SentimentalBotController
+    ├── SentimentalBotService
+    └── SentimentalBotUpdate
+```
+
+### Technology Stack
+- **Framework:** NestJS 11.x
+- **Language:** TypeScript 5.x
+- **Database:** PostgreSQL via Prisma ORM
+- **Authentication:** BetterAuth
+- **AI:** Google Gemini API
+- **Bot:** Telegraf (Telegram Bot)
+- **Validation:** class-validator, class-transformer
+- **Documentation:** Swagger + Scalar
+
+## Environment Variables
+
+Required environment variables:
+
+```env
+# Database
+DATABASE_URL=postgresql://user:password@localhost:5432/crypto_bot
+
+# Authentication
+BETTER_AUTH_SECRET=your-secret-key-min-32-chars
+BETTER_AUTH_URL=http://localhost:3000
+
+# Telegram
+TELEGRAM_BOT_TOKEN=your-telegram-bot-token
+
+# AI Services
+GEMINI_API_KEY=your-gemini-api-key
+FIRECRAWL_API_KEY=your-firecrawl-api-key
+
+# Application
+PORT=3000
+NODE_ENV=development
+```
+
+## Rate Limiting
+
+Currently no rate limiting implemented. Consider implementing for production.
+
+## AI Agent Integration Tips
+
+### Making Authenticated Requests
+1. First authenticate: `POST /api/auth/sign-in/email`
+2. Extract session cookie from response
+3. Include cookie in subsequent requests
+4. Session expires in 7 days
+
+### Analyzing News Articles
+1. Use `GET /news-analysis/analyze?url=<article-url>`
+2. First checks if analysis exists (by URL)
+3. If exists, returns cached analysis
+4. If new, extracts article and generates AI analysis
+5. Stores result in database
+
+### Error Handling
+- Always check `statusCode` in responses
+- 409 means article already analyzed
+- 500 may indicate article extraction failed
+- Retry with exponential backoff for transient errors
+
+### Best Practices
+1. Reuse sessions instead of re-authenticating
+2. Check existing analyses before requesting new ones
+3. Handle rate limits gracefully (when implemented)
+4. Validate URLs before sending to analyze endpoint
+5. Use appropriate locale parameter for multilingual support
+
+## Pagination
+
+Currently not implemented. All list endpoints return full results.
+
+## Versioning
+
+API version: 1.0.0
+No versioning prefix in URLs currently.
+
+## CORS
+
+CORS is disabled. API intended for server-to-server communication.
+
+## Support
+
+- Documentation: http://localhost:3000/reference
+- GitHub: https://github.com/SatyaRy/crypto-bot
+- OpenAPI Spec: http://localhost:3000/openapi.json
+
+---
+
+Last Updated: 2025-11-09
+API Version: 1.0.0
